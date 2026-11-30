@@ -11,8 +11,7 @@ python analysis\fetch_csr.py         # resident service requests about parked ve
 python analysis\complaints_density.py   # 72-hour pipeline, complaint conversion, density specification curves
 python analysis\extract_vehicle.py   # vehicle style/make/colour/reg. expiry from the OCR text (reads the merged DB)
 python analysis\protected_classes.py # enforcement vs each measurable WA protected class
-python analysis
-v_analysis.py       # does vehicle residency explain the 72-hour gap?
+python analysis\rv_analysis.py       # does vehicle residency explain the 72-hour gap?
 ```
 
 See [protected_classes.md](protected_classes.md) for the legal frame, what each class can and can't be

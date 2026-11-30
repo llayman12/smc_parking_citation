@@ -7,6 +7,8 @@ Tract-level analysis of parking enforcement against neighbourhood demographics. 
 python analysis\build_tracts.py      # ACS 2020-2024 5-year demographics, LODES jobs, tract polygons, Seattle flag
 python analysis\fetch_curb.py        # SDOT Blockface curb inventory summed by tract (the exposure measure)
 python analysis\tract_analysis.py    # tract panel, quintile tables, negative binomial models, maps
+python analysis\fetch_csr.py         # resident service requests about parked vehicles (72-hour, parking enforcement)
+python analysis\complaints_density.py   # 72-hour pipeline, complaint conversion, density specification curves
 ```
 
 | Output | What it is |

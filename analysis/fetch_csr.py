@@ -13,7 +13,8 @@ import geopandas as gpd
 
 URL = "https://data.seattle.gov/resource/5ngg-rpne.json"
 TYPES = {"Abandoned Vehicle/72hr Parking Ordinance": "72hr", "Abandoned Vehicle": "72hr",
-         "Parking Enforcement": "parking"}
+         "Parking Enforcement": "parking",
+         "Unauthorized Encampment": "encampment"}   # tract-level signal of homelessness (and of complaints about it)
 COLS = ["servicerequestnumber", "webintakeservicerequests", "createddate", "methodreceivedname",
         "servicerequeststatusname", "latitude", "longitude", "community_reporting_area", "zipcode"]
 

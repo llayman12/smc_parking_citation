@@ -9,7 +9,13 @@ python analysis\fetch_curb.py        # SDOT Blockface curb inventory summed by t
 python analysis\tract_analysis.py    # tract panel, quintile tables, negative binomial models, maps
 python analysis\fetch_csr.py         # resident service requests about parked vehicles (72-hour, parking enforcement)
 python analysis\complaints_density.py   # 72-hour pipeline, complaint conversion, density specification curves
+python analysis\extract_vehicle.py   # vehicle style/make/colour/reg. expiry from the OCR text (reads the merged DB)
+python analysis\protected_classes.py # enforcement vs each measurable WA protected class
+python analysisv_analysis.py       # does vehicle residency explain the 72-hour gap?
 ```
+
+See [protected_classes.md](protected_classes.md) for the legal frame, what each class can and can't be
+measured with, and the results.
 
 | Output | What it is |
 |---|---|
@@ -18,6 +24,9 @@ python analysis\complaints_density.py   # 72-hour pipeline, complaint conversion
 | `tract_panel.csv` | One row per Seattle tract: covariates, curb supply, 2021–2025 ticket counts by category |
 | `results.md` | Tables and model output (first pass) |
 | `csr_parking.parquet`, `csr_by_tract.csv` | Resident requests since 2020 (72-hour/abandoned vehicle, parking enforcement), placed in tracts |
+| `vehicles.parquet` | Per ticket: vehicle style, make, colour, registration expiry, body class (`rv`, `van`, `trailer`, ...) |
+| `results_protected_classes.md`, `protected_classes_models.csv` | Models for each protected-class measure (spec A without income, B with) |
+| `results_rv.md`, `tract_panel_rv.csv` | Vehicle mix of 72-hour tickets; race gap for cars vs dwelling-type vehicles; residency controls |
 | `tract_panel_72hr.csv`, `results_72hr_density.md` | 72-hour and complaint panel (2022–2025); race/income effects under six density specifications |
 | `figures/` | Maps, scatter plots, tickets by year |
 
@@ -25,6 +34,7 @@ python analysis\complaints_density.py   # 72-hour pipeline, complaint conversion
 
 - ACS table-based summary files: `www2.census.gov/programs-surveys/acs/summary_file/2024/table-based-SF`
   (the Census API now requires a key).
+- 2020 Census redistricting data (P.L. 94-171), Washington: race/ethnicity full counts by tract.
 - Cartographic boundary files 2024 (tracts, places): `www2.census.gov/geo/tiger/GENZ2024`.
 - LEHD LODES 8 workplace area characteristics (jobs by block), latest year available.
 - Seattle Customer Service Requests (`data.seattle.gov`, dataset `5ngg-rpne`), Socrata API, no key.

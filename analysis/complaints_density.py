@@ -32,13 +32,28 @@ YALL = range(2021, 2026)
 
 
 def nb(y, X, exposure, groups):
-    X = sm.add_constant(X, has_constant="add")
-    m = sm.NegativeBinomial(y, X, exposure=exposure).fit(
-        disp=0, maxiter=1000, method="bfgs", cov_type="cluster", cov_kwds={"groups": groups})
-    if not m.mle_retvals.get("converged", True):
-        m = sm.NegativeBinomial(y, X, exposure=exposure).fit(
-            disp=0, maxiter=2000, method="nm", cov_type="cluster", cov_kwds={"groups": groups})
-    return m
+    """NB2 with exposure offset and cluster-robust errors. Starts from a Poisson fit and tries several
+    optimisers, keeping the first that converges with finite standard errors (BFGS alone sometimes stopped
+    early and returned 0–inf intervals)."""
+    X = sm.add_constant(X, has_constant="add").astype(float)
+    y = np.asarray(y, dtype=float)
+    kw = {"cov_type": "cluster", "cov_kwds": {"groups": np.asarray(groups)}}
+    start = sm.GLM(y, X, family=sm.families.Poisson(), exposure=exposure).fit().params
+    start = np.append(start.values, 0.5)
+    last = None
+    for method, it in (("newton", 200), ("bfgs", 2000), ("lbfgs", 5000), ("nm", 20000)):
+        try:
+            m = sm.NegativeBinomial(y, X, exposure=exposure).fit(start_params=start, method=method, maxiter=it,
+                                                                 disp=0, **kw)
+        except Exception:
+            continue
+        last = m
+        se = np.asarray(m.bse)
+        if m.mle_retvals.get("converged", True) and np.all(np.isfinite(se)) and se[:-1].max() < 10:
+            return m
+    if last is None:
+        raise RuntimeError("negative binomial did not fit")
+    raise RuntimeError("negative binomial did not converge")
 
 
 def irr(m, terms):
@@ -47,8 +62,10 @@ def irr(m, terms):
 
 
 def splines(s, cols, df=3):
+    """Natural cubic regression splines. Each cr() basis sums to 1, i.e. duplicates the intercept, so the
+    first column of each is dropped (otherwise the design is rank-deficient and fits become fragile)."""
     parts = [dmatrix(f"cr(x, df={df}) - 1", {"x": s[c]}, return_type="dataframe")
-             .set_axis([f"{c}_s{i}" for i in range(df)], axis=1) for c in cols]
+             .set_axis([f"{c}_s{i}" for i in range(df)], axis=1).iloc[:, 1:] for c in cols]
     return pd.concat(parts, axis=1).set_index(s.index)
 
 

@@ -12,8 +12,11 @@ python analysis\complaints_density.py   # 72-hour pipeline, complaint conversion
 python analysis\extract_vehicle.py   # vehicle style/make/colour/reg. expiry from the OCR text (reads the merged DB)
 python analysis\protected_classes.py # enforcement vs each measurable WA protected class
 python analysis\rv_analysis.py       # does vehicle residency explain the 72-hour gap?
+python analysis\taxonomy.py         # ticket groups by enforcement mechanism + analytic sample (see ticket_types.md)
+python analysis\mechanism_analysis.py   # per-mechanism models: effort, deployment, presence, within-officer, per complaint
 ```
 
+**Start with [ticket_types.md](ticket_types.md)**: the ticket taxonomy, analytic frame and current findings.
 See [protected_classes.md](protected_classes.md) for the legal frame, what each class can and can't be
 measured with, and the results.
 
@@ -27,6 +30,8 @@ measured with, and the results.
 | `vehicles.parquet` | Per ticket: vehicle style, make, colour, registration expiry, body class (`rv`, `van`, `trailer`, ...) |
 | `results_protected_classes.md`, `protected_classes_models.csv` | Models for each protected-class measure (spec A without income, B with) |
 | `results_rv.md`, `tract_panel_rv.csv` | Vehicle mix of 72-hour tickets; race gap for cars vs dwelling-type vehicles; residency controls |
+| `tickets_mech.parquet`, `ticket_types.csv`, `sample_steps.csv` | Every ticket with its mechanism group, vehicle group and analytic-sample flag |
+| `results_mechanism.md`, `mechanism_models.csv` | Current findings: models by mechanism and design |
 | `tract_panel_72hr.csv`, `results_72hr_density.md` | 72-hour and complaint panel (2022–2025); race/income effects under six density specifications |
 | `figures/` | Maps, scatter plots, tickets by year |
 

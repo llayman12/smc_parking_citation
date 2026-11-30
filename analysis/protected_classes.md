@@ -10,6 +10,10 @@ Code: `protected_classes.py`, `rv_analysis.py`, `build_tracts.py` (measures).
 
 ---
 
+> **Superseded in part (2026-11-30):** the results in sections 4-5 pool ticket types and include RVs. The rebuilt,
+> mechanism-based analysis is in [ticket_types.md](ticket_types.md); use it for findings. Sections 1-3 (what the
+> data can say, legal frames, measurability) still apply.
+
 ## 1. What the data can and can't say
 
 **There is no individual protected-class information in the tickets.** A ticket records the location,

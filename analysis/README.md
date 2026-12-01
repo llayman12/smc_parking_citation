@@ -13,7 +13,7 @@ python analysis\extract_vehicle.py   # vehicle style/make/colour/reg. expiry fro
 python analysis\protected_classes.py # enforcement vs each measurable WA protected class
 python analysis\rv_analysis.py       # does vehicle residency explain the 72-hour gap?
 python analysis\taxonomy.py         # ticket groups by enforcement mechanism + analytic sample (see ticket_types.md)
-python analysis\fetch_tl_context.py   # block-face context: zoning, villages, streets, businesses, 2020 blocks, ACS block groups
+python analysis\fetch_tl_context.py   # block-face context: zoning, villages, BIAs, streets, businesses, 2020 blocks, ACS block groups
 python analysis\tl_build.py         # block-face features + time-limit tickets matched to block faces
 python analysis\tl_analysis.py      # time-limit zones: placement and enforcement (see time_limit.md)
 python analysis\mechanism_analysis.py   # per-mechanism models: effort, deployment, presence, within-officer, per complaint

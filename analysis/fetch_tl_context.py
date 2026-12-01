@@ -7,6 +7,7 @@ Downloads to <out>/tl/:
   streets.parquet      Seattle Streets: COMPKEY -> arterial class, speed limit
   zoning.gpkg          generalized zoning polygons
   villages.gpkg        urban centres and villages
+  bia.gpkg             Business Improvement Areas (OED)
   business.parquet     active business-license locations: NAICS code and point only (no names or contacts)
   blocks.parquet       2020 Census blocks in King County: internal point, population by race/ethnicity (P2),
                        and LODES jobs (total, retail, accommodation & food)
@@ -107,10 +108,14 @@ def bg_acs(cache):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=r"C:\SMCData\analysis")
+    ap.add_argument("--only", choices=["bia"], help="fetch just this layer")
     a = ap.parse_args()
     d = os.path.join(a.out, "tl")
     cache = os.path.join(a.out, "cache")
     os.makedirs(d, exist_ok=True)
+    if a.only == "bia":
+        layer("OED_Business_Improvement_Areas", ["NAME", "ID"]).to_file(os.path.join(d, "bia.gpkg"), driver="GPKG")
+        return
 
     bf_fields = ["OBJECTID", "ELMNTKEY", "SEGKEY", "SIDE", "UNITDESC", "BLOCKFACE_LENGTH", "PARKING_CATEGORY",
                  "PARKING_SPACES", "TOTAL_SPACES", "PAID_SPACES", "RPZ_SPACES", "TL_SPACES", "UNRESTRICTED",
@@ -125,6 +130,7 @@ def main():
                                                        "PEDESTRIAN", "OVERLAY"]).to_file(os.path.join(d, "zoning.gpkg"), driver="GPKG")
     layer("Urban_Centers_and_Villages_Growth_Monitoring", ["UV_NAME", "UV_TYPE", "TYPE_NAME"]).to_file(
         os.path.join(d, "villages.gpkg"), driver="GPKG")
+    layer("OED_Business_Improvement_Areas", ["NAME", "ID"]).to_file(os.path.join(d, "bia.gpkg"), driver="GPKG")
     biz = layer("Seattle_Business_License", ["BUSLIC_NAICS_CODE", "BUSLIC_LOCATION_TYPE"])
     biz["lon"], biz["lat"] = biz.geometry.x, biz.geometry.y
     pd.DataFrame(biz.drop(columns="geometry")).to_parquet(os.path.join(d, "business.parquet"))

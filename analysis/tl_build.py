@@ -12,7 +12,8 @@ Local measures use the block face's midpoint (WA State Plane North, feet):
   within 1/4 mile (1,320 ft): 2020 Census population by race/ethnicity (block internal points), LODES jobs
       (total, retail, accommodation & food), population-weighted block-group income and renter share
   within 1/8 mile (660 ft): business licences in retail (NAICS 44-45) and food & drink (722)
-  at the midpoint: zoning category (nearest zone within 150 ft), urban centre/village, arterial class (street
+  at the midpoint: zoning category (nearest zone within 150 ft), urban centre/village, Business Improvement
+      Area (excluding the hotel-only Tourism BIA) and distance to one, arterial class (street
       segment), distance to the nearest paid block face, paid spaces within 1/4 mile
 """
 import argparse, os
@@ -112,6 +113,15 @@ def main():
     vj = gpd.sjoin(midg, uv, predicate="within", how="left")
     vj = vj[~vj.index.duplicated()]
     bf["village"] = vj.TYPE_NAME.reindex(bf.index).fillna("outside")
+    # Business Improvement Areas: property-owner assessment districts that fund and lobby for curb management.
+    # The Seattle Tourism BIA is a hotel assessment over a large area, not a business district; it's excluded.
+    bia = gpd.read_file(os.path.join(d, "bia.gpkg")).to_crs(FT)
+    bia = bia[~bia.NAME.str.contains("Tourism", case=False)][["NAME", "geometry"]]
+    bj = gpd.sjoin(midg, bia, predicate="within", how="left")
+    bj = bj[~bj.index.duplicated()]
+    bf["bia"] = bj.NAME.reindex(bf.index).fillna("none")
+    bf["in_bia"] = (bf.bia != "none").astype(float)
+    bf["dist_bia_ft"] = midg.geometry.distance(bia.geometry.union_all()).values
     st = pd.read_parquet(os.path.join(d, "streets.parquet")).drop_duplicates("COMPKEY").set_index("COMPKEY")
     bf["artclass"] = pd.to_numeric(bf.SEGKEY, errors="coerce").map(st.ARTCLASS).fillna(0).astype(int)
     bf["arterial"] = bf.artclass.map({0: "non-arterial", 1: "principal", 2: "minor", 3: "collector"}).fillna("other")
@@ -162,6 +172,7 @@ def main():
     print(bf.regime.value_counts().to_string())
     print(bf.zone_cat.value_counts().to_string())
     print(bf.village.value_counts().to_string())
+    print(bf.groupby("bia").agg(block_faces=("in_bia", "size"), time_limit=("has_tl", "sum")).to_string())
 
 
 if __name__ == "__main__":

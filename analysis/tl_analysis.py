@@ -12,7 +12,8 @@ Part 2 (enforcement). Unit: time-limit block faces. Outcome: time-limit tickets 
 vans, matched within 150 ft), exposure = time-limited spaces. Negative binomial, errors clustered by tract. Also:
 any ticket at all in five years (logistic), and the rate given officer presence nearby (officer-hours with any
 other ticket within 1/8 mile).
-Stages: M0 demographics; M1 + income; M2 + land use (zoning, urban village, retail/food businesses, jobs);
+Stages: M0 demographics; M1 + income; M2 + land use (zoning, urban village, Business Improvement Area membership
+and distance, retail/food businesses, jobs);
 M3 + street & parking context (arterial class, distance to paid parking, paid spaces nearby, residential density,
 block-face length; time-limit length in part 2); M4 = M3 + Community Reporting Area fixed effects.
 Demographic effects are per 1 SD across the unit of analysis. Benjamini-Hochberg q-values across each part's
@@ -48,7 +49,8 @@ def design(s, stage, part):
         X += [pd.get_dummies(s.zone_cat, prefix="zone", dtype=float).drop(columns="zone_Neighborhood Residential", errors="ignore"),
               pd.get_dummies(s.village, prefix="uv", dtype=float).drop(columns="uv_outside", errors="ignore"),
               np.log1p(s.biz_retail).rename("log_biz_retail"), np.log1p(s.biz_food).rename("log_biz_food"),
-              np.log1p(s.loc_jobs).rename("log_jobs")]
+              np.log1p(s.loc_jobs).rename("log_jobs"),
+              s.in_bia.rename("in_bia"), np.log1p(s.dist_bia_ft).rename("log_dist_bia")]
     if stage >= 3:
         X += [pd.get_dummies(s.arterial, prefix="art", dtype=float).drop(columns="art_non-arterial", errors="ignore"),
               np.log1p(s.dist_paid_ft).rename("log_dist_paid"), np.log1p(s.paid_spaces_qmi).rename("log_paid_near"),
@@ -153,7 +155,8 @@ def main():
             X = pd.concat([z, design(s, k, 2)], axis=1)
             for label, fn in [("tickets per TL space", lambda: nb(s.tl_tix, X, s.TL_SPACES, cl)),
                               ("tickets per TL space, 2024-25", lambda: nb(s.tl_tix_2425, X, s.TL_SPACES, cl)),
-                              ("any ticket in 5 years", lambda: logit(s.any_tix, X, cl))]:
+                              ("commercial outside BIAs: tickets per TL space", "Commercial / mixed-use zones outside BIAs: tickets per TL space"),
+                           ("any ticket in 5 years", lambda: logit(s.any_tix, X, cl))]:
                 try:
                     rows.append(("2 enforcement", label, mcol, st, len(s), *eff(fn())))
                 except Exception:
@@ -196,6 +199,26 @@ def main():
             except Exception:
                 rows.append(("2 enforcement", "commercial zones: tickets per TL space", mcol, st, len(s), np.nan, np.nan, np.nan, np.nan))
 
+    # ---- commercial / mixed zones outside Business Improvement Areas (no organised district to request limits)
+    ucn, ecn = uc[uc.in_bia == 0], ec[ec.in_bia == 0]
+    for mcol in MEAS:
+        for k in (1, 2, 3):
+            st = STAGES[k]
+            s = ucn.dropna(subset=[mcol])
+            z = ((s[mcol] - s[mcol].mean()) / s[mcol].std()).rename("z")
+            try:
+                m = logit(s.y, pd.concat([z, design(s, k, 1)], axis=1), s.geoid.astype("category").cat.codes)
+                rows.append(("1 siting", "commercial outside BIAs: time-limit vs unrestricted", mcol, st, len(s), *eff(m)))
+            except Exception:
+                rows.append(("1 siting", "commercial outside BIAs: time-limit vs unrestricted", mcol, st, len(s), np.nan, np.nan, np.nan, np.nan))
+            s = ecn.dropna(subset=[mcol])
+            z = ((s[mcol] - s[mcol].mean()) / s[mcol].std()).rename("z")
+            try:
+                m = nb(s.tl_tix, pd.concat([z, design(s, k, 2)], axis=1), s.TL_SPACES, s.geoid.astype("category").cat.codes)
+                rows.append(("2 enforcement", "commercial outside BIAs: tickets per TL space", mcol, st, len(s), *eff(m)))
+            except Exception:
+                rows.append(("2 enforcement", "commercial outside BIAs: tickets per TL space", mcol, st, len(s), np.nan, np.nan, np.nan, np.nan))
+
     res = pd.DataFrame(rows, columns=["part", "outcome", "measure", "stage", "n", "ratio", "lo", "hi", "p"])
     res["q"] = np.nan
     for part, g in res[res.stage.str[:2].isin(["M3", "M4"])].groupby("part"):
@@ -212,6 +235,7 @@ def main():
                           "median officer-hours nearby": ge.presence.median(),
                           "share commercial-zoned": ge.zone_cat.apply(lambda z: z.isin(["Neighborhood Commercial", "Commercial", "Seattle Mixed", "Downtown"]).mean()),
                           "median retail+food businesses (1/8 mi)": ge.apply(lambda x: (x.biz_retail + x.biz_food).median()),
+                          "share in a BIA": ge.in_bia.mean(),
                           "share 2h limit": ge.tl_len.apply(lambda x: (x == "2h").mean())})
 
     # ---- confounder balance for siting: how the confounders differ by local POC (part 1 universe)
@@ -219,8 +243,16 @@ def main():
         block_faces=("y", "size"), pct_time_limit=("y", "mean"), median_income=("loc_income", "median"),
         commercial_zoned=("zone_grp", lambda z: (z == "commercial / mixed").mean()),
         in_urban_village=("village", lambda v: (v != "outside").mean()),
+        in_bia=("in_bia", "mean"),
         median_retail_food_biz=("biz_retail", "median"), arterial=("arterial", lambda x: (x != "non-arterial").mean()),
         median_dist_paid_ft=("dist_paid_ft", "median"))
+
+    # ---- Business Improvement Areas: time-limit share of commercial block faces, inside vs outside, by quintile
+    ucq = u[u.zone_grp == "commercial / mixed"].assign(where=lambda x: np.where(x.in_bia == 1, "inside a BIA", "outside BIAs"))
+    biashare = ucq.pivot_table(index="where", columns="q_poc", values="y", aggfunc="mean", observed=True) * 100
+    bian = ucq.pivot_table(index="where", columns="q_poc", values="y", aggfunc="size", observed=True)
+    biatab = bf[bf.bia != "none"].groupby("bia").agg(block_faces=("in_bia", "size"), time_limit=("has_tl", "sum"),
+                                                     paid=("has_paid", "sum"), local_pct_poc=("loc_pct_poc", "median"))
 
     # ---- write-up
     def tbl(part, outcome, stages=STAGES):
@@ -248,6 +280,14 @@ def main():
     w, n = tbl("1 siting", "time-limit vs unrestricted")
     wc, nc = tbl("1 siting", "commercial zones: time-limit vs unrestricted")
     md += [w, "", f"### Commercial / mixed-use zones only (odds ratio, per 1 SD; n = {nc:,} block faces)", "", wc, "",
+           "### Business Improvement Areas", "",
+           "BIAs are property-owner assessment districts that fund and advocate for their business district, curb "
+           "management included. The hotel-only Seattle Tourism BIA is excluded. BIA membership and distance are in "
+           "M2 onward.", "", biatab.round(3).to_markdown(), "",
+           "Commercial / mixed block faces that are time-limited (%), inside vs outside BIAs:", "",
+           biashare.round(1).to_markdown(), "", "Block faces per cell:", "", bian.to_markdown(), ""]
+    wn, nn = tbl("1 siting", "commercial outside BIAs: time-limit vs unrestricted")
+    md += [f"### Commercial / mixed-use zones outside BIAs (odds ratio, per 1 SD; n = {nn:,} block faces)", "", wn, "",
            "### Residents living within 1/4 mile of a time-limit block face", "",
            expo.assign(**{"within 1/4 mi of a time-limit block face": expo.iloc[:, 1].map("{:.1%}".format),
                           "residents": expo.residents.map("{:,.0f}".format)}).to_markdown(), "",
